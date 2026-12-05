@@ -1,5 +1,5 @@
 # Stuff Nest Wiki
 
-The `/wiki` directory is a static GitHub Pages wiki.
+This directory contains a static, GitHub Pages-friendly wiki. Its data backend is being built with Google Apps Script and a spreadsheet containing three tabs: `Pages`, `Media`, and `Data`.
 
-It is also available for deployment from the repository root. GitHub Pages must be configured separately.
+See [`../apps-script/README.md`](../apps-script/README.md) for spreadsheet setup, deployment, API actions, security guidance, and the large-file threshold. The static pages currently work without the backend; dynamic rendering from the sheet is not wired up yet.
