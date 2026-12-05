@@ -1,58 +1,43 @@
 # Stuff Nest Wiki: Google Sheets + Apps Script backend
 
-The wiki's backend is a Google Sheet with exactly three tabs: **Pages**, **Media**, and **Data**. Apps Script exposes JSON read endpoints and token-protected write operations. The static GitHub Pages wiki remains browseable independently; this backend is a data/API foundation and does not yet dynamically render its pages from the sheet.
+The wiki frontend is a static GitHub Pages site. Google Sheets provides a lightweight content database with three tabs: **Pages**, **Media**, and **Data**. Apps Script provides published read endpoints and protected write operations.
 
 ## 1. Create the spreadsheet and script
 
 1. Create a Google Sheet for the wiki.
 2. Open **Extensions → Apps Script**.
-3. Replace the editor contents with `Code.gs` from this folder (or create a file named `Code.gs` and paste it).
-4. In **Project Settings**, enable **Show `appsscript.json` manifest file in editor** if you want to use the included manifest.
-5. Save, choose `setupWikiSheets` in the function menu, and click **Run**. Approve the requested spreadsheet permissions. This creates the three tabs and headers.
+3. Paste `Code.gs` from this folder into the script editor and save.
+4. Run `setupWikiSheets` and approve spreadsheet permissions. It creates the three tabs and headers.
 
-Expected columns:
-
+Tabs and columns:
 - **Pages:** `slug`, `title`, `content`, `published`, `updatedAt`
 - **Media:** `id`, `name`, `mimeType`, `sizeBytes`, `url`, `notes`, `updatedAt`
 - **Data:** `key`, `value`, `updatedAt`
 
-## 2. Protect write access
+## 2. Deploy public read API
 
-In Apps Script, open **Project Settings → Script properties** and add `WRITE_API_TOKEN` with a long, random secret. Never put this token in the public GitHub Pages JavaScript, a public repository, or a shared URL. Write requests require it in the JSON body. The static site should only make public read requests; perform edits from a trusted private tool or authenticated server.
+Choose **Deploy → New deployment → Web app**, execute as your account, and choose the access level that matches your content (public pages need a deployment accessible to site visitors). Deploy and copy the `/exec` URL. The `pages` read action supports JSONP so the GitHub Pages site can read it cross-origin.
 
-## 3. Deploy the API
+Set the URL in `wiki/assets/wiki-config.js`:
 
-Choose **Deploy → New deployment → Web app**. Set **Execute as** to your account. Choose an access scope appropriate for your use; public read access means anyone with the URL can read published pages, media metadata, and data. Deploy, authorize, and copy the `/exec` URL. Redeploy a new version after changing the script.
-
-## Read endpoints
-
-Append one of these query strings to the web app URL:
-
-- `?action=pages` — published pages
-- `?action=page&slug=welcome` — one published page
-- `?action=media` — media metadata
-- `?action=data` or `?action=data&key=siteTitle` — data records
-
-## Write request examples
-
-Send JSON `POST` requests to the web app URL from a trusted environment. Include the secret token in the request body.
-
-```json
-{"action":"savePage","token":"YOUR_SECRET","slug":"welcome","title":"Welcome","content":"# Welcome","published":true}
+```js
+const WIKI_API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
 ```
 
-```json
-{"action":"saveMedia","token":"YOUR_SECRET","name":"banner.png","mimeType":"image/png","sizeBytes":7000000,"url":"https://drive.google.com/...","notes":"Homepage banner"}
-```
+The homepage will include published sheet pages in its search and article list. Existing static pages continue to work if the API is unavailable.
 
-```json
-{"action":"setData","token":"YOUR_SECRET","key":"siteTitle","value":"Stuff Nest Wiki"}
-```
+## 3. Protect writes
 
-## Large files
+In **Project Settings → Script properties**, add `WRITE_API_TOKEN` with a long random secret. Never put this token in the public GitHub Pages code. The current write actions are for trusted/private use only; do not make a public edit form that embeds the token.
 
-The default threshold is **5 MiB** in `Code.gs` (`LARGE_FILE_THRESHOLD_BYTES`). Files larger than that are not uploaded to or stored in Google Sheets: the Media tab records their size, URL, and an automatic note directing you to keep the actual file in Google Drive or another file host. Change the threshold in code if desired. Smaller media are also represented by metadata and a URL; this backend intentionally does not store binary files in sheet cells.
+## API reads
 
-## Important limits and security
+Append `?action=pages` for all published pages, `?action=page&slug=...` for one page, `?action=media` for media metadata, or `?action=data` for key/value data. Add a validated `callback=someFunction` parameter for JSONP reads from static hosting.
 
-This setup stores page text and metadata in Sheets, not file bytes. Keep large page bodies reasonably sized, and use Drive for assets. Apps Script web apps may redirect responses and browser cross-origin behavior can vary; test the deployment before wiring it to a frontend. Do not expose the write token to public visitors. Use Google account permissions and deployment access controls appropriate for your content.
+## Large media
+
+`LARGE_FILE_THRESHOLD_BYTES` defaults to **5 MiB**. Files above the threshold are not stored in Sheets; the Media tab records metadata and a URL, and adds a note to keep the actual file in Drive or another file host. Media bytes are not stored in Sheets regardless of size.
+
+## Current limitations
+
+The static wiki includes local HTML articles. The homepage can list and search published sheet-backed pages, but a full sheet-content article renderer/editor is not implemented yet. Apps Script and Sheets are suitable for a small personal wiki, not a high-traffic public encyclopedia; for many editors or heavy traffic, use a real database and authenticated service.
