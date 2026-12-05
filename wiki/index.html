@@ -3,46 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The community knowledge base for Stuff Nest.">
   <title>Stuff Nest Wiki</title>
-  <meta name="description" content="Documentation and guides for Stuff Nest.">
   <link rel="stylesheet" href="assets/wiki.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./">Stuff Nest <span>Wiki</span></a>
-    <nav aria-label="Main navigation">
-      <a href="index.html">Home</a>
-      <a href="pages/getting-started.html">Getting started</a>
-      <a href="pages/apps.html">Apps</a>
-      <a href="../">Main site</a>
-    </nav>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="wordmark" href="index.html"><span class="mark">S</span><span>Stuff Nest<small>THE COMMUNITY WIKI</small></span></a>
+    <form class="search" role="search" id="search-form"><label class="visually-hidden" for="search-input">Search the wiki</label><input id="search-input" type="search" placeholder="Search Stuff Nest Wiki" autocomplete="off"><button aria-label="Search">⌕</button><div class="search-results" id="search-results" hidden></div></form>
+    <a class="header-link" href="../">Visit Stuff Nest ↗</a>
   </header>
-  <main>
-    <section class="hero">
-      <p class="eyebrow">DOCUMENTATION</p>
-      <h1>Everything about Stuff Nest.</h1>
-      <p class="lede">Find guides, app documentation, development notes, and help for the Stuff Nest project.</p>
-      <div class="actions">
-        <a class="button primary" href="pages/getting-started.html">Get started</a>
-        <a class="button" href="pages/apps.html">Browse apps</a>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Wiki navigation">
+      <p class="sidebar-label">EXPLORE</p>
+      <a class="side-link active" href="index.html"><span>⌂</span> Main page</a>
+      <a class="side-link" href="pages/apps.html"><span>▦</span> Apps & games</a>
+      <a class="side-link" href="pages/development.html"><span>⌘</span> Development</a>
+      <a class="side-link" href="pages/getting-started.html"><span>✦</span> Getting started</a>
+      <a class="side-link" href="pages/help.html"><span>?</span> Help & FAQ</a>
+      <div class="side-divider"></div>
+      <p class="sidebar-label">COMMUNITY</p>
+      <a class="side-link" href="../contact.html"><span>✉</span> Contact</a>
+      <div class="sidebar-note"><strong>Know something?</strong><p>Help grow the wiki by sharing a useful guide or correction.</p><a href="pages/contribute.html">How to contribute →</a></div>
+    </aside>
+    <main id="content" class="main-content">
+      <div class="breadcrumbs"><span>Stuff Nest Wiki</span><span>›</span><span>Main page</span></div>
+      <section class="welcome">
+        <div><p class="kicker">WELCOME TO THE NEST</p><h1>The Stuff Nest Wiki</h1><p class="intro">Your guide to the projects, tools, games, and ideas that make up Stuff Nest.</p></div>
+        <div class="welcome-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="planet">S</div><span class="star star-a">✦</span><span class="star star-b">✧</span></div>
+      </section>
+      <section class="feature-grid" aria-label="Featured topics">
+        <a class="feature-card feature-primary" href="pages/apps.html"><span class="feature-icon">▦</span><span class="feature-tag">DISCOVER</span><h2>Apps & games</h2><p>Explore the things you can play, use, and try.</p><span class="card-arrow">↗</span></a>
+        <a class="feature-card" href="pages/getting-started.html"><span class="feature-icon violet">✦</span><span class="feature-tag">NEW HERE?</span><h2>Start exploring</h2><p>Find your bearings around Stuff Nest.</p><span class="card-arrow">↗</span></a>
+        <a class="feature-card" href="pages/development.html"><span class="feature-icon green">⌘</span><span class="feature-tag">BEHIND THE SCENES</span><h2>Development</h2><p>Learn how the project is put together.</p><span class="card-arrow">↗</span></a>
+      </section>
+      <div class="content-columns">
+        <section class="panel explore-panel"><div class="section-heading"><div><p class="kicker">THE ENCYCLOPEDIA</p><h2>Explore the wiki</h2></div><span class="heading-mark">✳</span></div>
+          <p class="muted">Browse the growing collection of pages about Stuff Nest.</p>
+          <div class="topic-list">
+            <a href="pages/apps.html"><span class="topic-symbol">◈</span><span><strong>Apps & games</strong><small>Projects, experiences, and tools</small></span><b>→</b></a>
+            <a href="pages/development.html"><span class="topic-symbol purple">⌘</span><span><strong>Development</strong><small>Technology and project notes</small></span><b>→</b></a>
+            <a href="pages/help.html"><span class="topic-symbol orange">?</span><span><strong>Help & support</strong><small>Answers and troubleshooting</small></span><b>→</b></a>
+          </div>
+        </section>
+        <aside class="panel quick-panel"><p class="kicker">QUICK LINKS</p><h2>Useful places</h2><a href="../">Stuff Nest home <span>↗</span></a><a href="../about.html">About Stuff Nest <span>↗</span></a><a href="../contact.html">Contact <span>↗</span></a><div class="wiki-status"><span class="status-dot"></span><span>Community knowledge, always growing</span></div></aside>
       </div>
-    </section>
-
-    <section class="cards" aria-label="Wiki categories">
-      <a class="card" href="pages/getting-started.html">
-        <span class="icon">01</span><h2>Getting started</h2><p>Learn how the site works and find your way around.</p>
-      </a>
-      <a class="card" href="pages/apps.html">
-        <span class="icon">02</span><h2>Apps & tools</h2><p>Explore the available apps, games, and utilities.</p>
-      </a>
-      <a class="card" href="pages/development.html">
-        <span class="icon">03</span><h2>Development</h2><p>Project structure, conventions, and contribution notes.</p>
-      </a>
-      <a class="card" href="pages/help.html">
-        <span class="icon">04</span><h2>Help & FAQ</h2><p>Answers to common questions and troubleshooting tips.</p>
-      </a>
-    </section>
-  </main>
-  <footer>Stuff Nest Wiki · Built with accessible HTML and CSS</footer>
+      <section class="latest panel"><div class="section-heading"><div><p class="kicker">FROM THE KNOWLEDGE BASE</p><h2>Wiki articles</h2></div><span class="muted" id="article-count">Browse the guides above</span></div><div id="article-list" class="article-list"><a href="pages/getting-started.html">Getting started <span>Guide →</span></a><a href="pages/apps.html">Apps & tools <span>Catalog →</span></a><a href="pages/development.html">Development <span>Reference →</span></a><a href="pages/help.html">Help & FAQ <span>Support →</span></a></div></section>
+      <footer class="site-footer"><span>Stuff Nest Wiki</span><span>Independent community knowledge base · <a href="../">Stuff Nest</a></span></footer>
+    </main>
+  </div>
+  <script src="assets/wiki-config.js"></script>
+  <script src="assets/wiki.js"></script>
 </body>
 </html>
