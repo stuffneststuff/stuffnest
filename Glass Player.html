@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Glass Player</title>
+<meta name="claude:search" content="A music player web page. Add your own audio files, then play them. Liquid glass style with a song list and playback controls.">
+<style>
+:root{color-scheme:dark;--ink:#fff;--glass:rgba(255,255,255,.14);--edge:rgba(255,255,255,.35);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);background:#24135f}
+*{box-sizing:inherit;margin:0}
+body{font:17px -apple-system,system-ui,sans-serif;color:var(--ink);min-height:100vh;background:radial-gradient(circle at 15% 15%,#00b3c7,transparent 45%),radial-gradient(circle at 90% 40%,#ff4f9a,transparent 50%),radial-gradient(circle at 30% 90%,#ff9a3d,transparent 45%),#24135f;background-attachment:fixed}
+main{max-width:520px;margin:auto;padding:24px 16px 300px}
+h1{font-size:34px;margin-bottom:16px}
+p{margin:14px 0;line-height:1.45}a{color:var(--ink)}
+.g{background:var(--glass);border:1px solid var(--edge);box-shadow:inset 0 1px 1px var(--edge),0 8px 28px rgba(0,0,0,.2);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-radius:22px}
+button,.btn{font:inherit;color:var(--ink);cursor:pointer;background:none;border:0;padding:12px 16px}
+li{display:flex;margin-bottom:10px;list-style:none}ul{padding:0}
+li .t{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+li.on{background:rgba(255,255,255,.32)}
+footer{position:fixed;left:12px;right:12px;bottom:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:496px;margin:auto;padding:16px;text-align:center;border-radius:32px}
+#now{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+input[type=range]{width:100%;margin:12px 0;accent-color:#fff}
+footer button{margin:4px 3px;min-width:64px}
+footer button[aria-pressed=true]{background:rgba(255,255,255,.45)}
+#find{display:block;width:100%;font:inherit;color:var(--ink);padding:12px 16px;margin-bottom:14px}#find::placeholder{color:#ffffffcc}
+</style></head><body>
+<main>
+<h1>Glass Player</h1>
+<label class="btn g" style="display:inline-block">Add songs<input id="pick" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav" multiple hidden></label>
+<p>Find music at <a href="https://freemusicarchive.org" target="_blank" rel="noopener">Free Music Archive</a> or <a href="https://archive.org/details/audio" target="_blank" rel="noopener">Internet Archive</a>, then add the downloaded files here.</p>
+<p id="msg" role="status"></p>
+<input id="find" class="g" type="search" placeholder="Search songs" aria-label="Search songs">
+<ul id="list"></ul>
+</main>
+<footer class="g">
+<div id="now">Nothing playing</div>
+<input id="seek" type="range" min="0" max="100" value="0" aria-label="Position">
+<button class="g" id="prev">Back</button><button class="g" id="play">Play</button><button class="g" id="next">Next</button>
+<div><button class="g" id="shuffle">Shuffle</button><button class="g" id="repeat">Repeat song</button></div>
+</footer>
+<audio id="a"></audio>
+<script>
+const $=id=>document.getElementById(id),a=$('a');
+let db,songs=[],cur=-1,url;
+let prefs={};try{prefs=JSON.parse(localStorage.getItem('glass-player'))||{}}catch{}
+const keep=()=>{try{localStorage.setItem('glass-player',JSON.stringify(prefs))}catch{}};
+const store=m=>db.transaction('s',m).objectStore('s');
+const say=t=>$('msg').textContent=t;
+function load(){const r=store('readonly').getAll();r.onsuccess=()=>{const id=songs[cur]?.id;songs=r.result;cur=songs.findIndex(s=>s.id===id);const j=songs.findIndex(s=>s.id===prefs.id);if(!a.getAttribute('src')&&j>=0)select(j,prefs.time);else draw()}}
+function draw(){
+ $('list').replaceChildren(...songs.map((s,i)=>{
+  const li=document.createElement('li');li.className='g'+(i===cur?' on':'');
+  const t=document.createElement('button');t.className='t';t.textContent=s.name;t.onclick=()=>play(i);
+  const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>{if(i===cur){a.pause();a.removeAttribute('src');cur=-1;$('now').textContent='Nothing playing';$('seek').value=0}store('readwrite').delete(s.id).onsuccess=load};
+  li.append(t,x);li.hidden=!s.name.toLowerCase().includes($('find').value.toLowerCase());return li}));
+ if(!songs.length)$('list').textContent='No songs yet. Tap Add songs.';
+}
+function play(i){
+ if(!songs.length)return;
+ select(i);a.play().catch(()=>say('Tap Play to start.'));
+}
+function select(i,at=0){
+ cur=(i+songs.length)%songs.length;
+ URL.revokeObjectURL(url);url=URL.createObjectURL(songs[cur].file);
+ a.onloadedmetadata=()=>{if(at)a.currentTime=at};a.src=url;
+ prefs.id=songs[cur].id;prefs.time=at;keep();
+ $('now').textContent=songs[cur].name;draw();
+ if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:songs[cur].name});
+}
+function next(){
+ let i=cur+1;
+ if(prefs.shuffle&&songs.length>1)do i=Math.floor(Math.random()*songs.length);while(i===cur);
+ play(i);
+}
+function toggles(){for(const k of ['shuffle','repeat'])$(k).setAttribute('aria-pressed',!!prefs[k])}
+for(const k of ['shuffle','repeat'])$(k).onclick=()=>{prefs[k]=!prefs[k];keep();toggles()};
+toggles();
+$('find').oninput=draw;
+if('mediaSession'in navigator){const m=navigator.mediaSession;m.setActionHandler('nexttrack',next);m.setActionHandler('previoustrack',()=>play(cur-1))}
+navigator.storage?.persist?.().catch(()=>{});
+$('play').onclick=()=>a.getAttribute('src')?(a.paused?a.play():a.pause()):play(0);
+$('prev').onclick=()=>play(cur-1);$('next').onclick=next;
+a.onplay=()=>$('play').textContent='Pause';a.onpause=()=>$('play').textContent='Play';
+a.onended=()=>prefs.repeat?play(cur):next();
+a.onerror=()=>say('That file can’t be played.');
+a.ontimeupdate=()=>{$('seek').value=a.duration?a.currentTime/a.duration*100:0;if(a.currentTime){prefs.time=a.currentTime;keep()}};
+$('seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value/100*a.duration};
+$('pick').onchange=e=>{
+ if(!db)return say('Songs can’t be saved in this browser.');
+ const tx=db.transaction('s','readwrite');
+ for(const f of e.target.files)tx.objectStore('s').add({name:f.name.replace(/\.[^.]+$/,''),file:f});
+ tx.oncomplete=()=>{say('Songs added.');load()};
+ tx.onerror=tx.onabort=()=>say('Couldn’t save. Free up some space and try again.');
+};
+try{
+ const r=indexedDB.open('glass-player',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'id',autoIncrement:true});
+ r.onsuccess=()=>{db=r.result;load()};
+ r.onerror=()=>say('Songs can’t be saved in this browser.');
+}catch{say('Songs can’t be saved in this browser.')}
+</script>
+</body></html>
