@@ -40,62 +40,76 @@ footer button[aria-pressed=true]{background:rgba(255,255,255,.45)}
 <audio id="a"></audio>
 <script>
 const $=id=>document.getElementById(id),a=$('a');
-let db,songs=[],cur=-1,url;
-let prefs={};try{prefs=JSON.parse(localStorage.getItem('glass-player'))||{}}catch{}
-const keep=()=>{try{localStorage.setItem('glass-player',JSON.stringify(prefs))}catch{}};
-const store=m=>db.transaction('s',m).objectStore('s');
+let db,songs=[],cur=-1,url,shuffle=false,repeat=false;
 const say=t=>$('msg').textContent=t;
-function load(){const r=store('readonly').getAll();r.onsuccess=()=>{const id=songs[cur]?.id;songs=r.result;cur=songs.findIndex(s=>s.id===id);const j=songs.findIndex(s=>s.id===prefs.id);if(!a.getAttribute('src')&&j>=0)select(j,prefs.time);else draw()}}
+const NOSAVE='This browser won’t save songs. They play until you close the page.';
 function draw(){
  $('list').replaceChildren(...songs.map((s,i)=>{
   const li=document.createElement('li');li.className='g'+(i===cur?' on':'');
   const t=document.createElement('button');t.className='t';t.textContent=s.name;t.onclick=()=>play(i);
-  const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>{if(i===cur){a.pause();a.removeAttribute('src');cur=-1;$('now').textContent='Nothing playing';$('seek').value=0}store('readwrite').delete(s.id).onsuccess=load};
+  const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>remove(i);
   li.append(t,x);li.hidden=!s.name.toLowerCase().includes($('find').value.toLowerCase());return li}));
  if(!songs.length)$('list').textContent='No songs yet. Tap Add songs.';
 }
+function remove(i){
+ const s=songs[i];
+ if(i===cur){a.pause();a.removeAttribute('src');cur=-1;$('now').textContent='Nothing playing';$('seek').value=0}else if(i<cur)cur--;
+ songs.splice(i,1);draw();
+ if(db&&s.id!==undefined)try{db.transaction('s','readwrite').objectStore('s').delete(s.id)}catch{}
+}
 function play(i){
  if(!songs.length)return;
- select(i);a.play().catch(()=>say('Tap Play to start.'));
-}
-function select(i,at=0){
  cur=(i+songs.length)%songs.length;
  URL.revokeObjectURL(url);url=URL.createObjectURL(songs[cur].file);
- a.onloadedmetadata=()=>{if(at)a.currentTime=at};a.src=url;
- prefs.id=songs[cur].id;prefs.time=at;keep();
+ a.src=url;a.play().catch(()=>say('Tap Play to start.'));
  $('now').textContent=songs[cur].name;draw();
  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:songs[cur].name});
 }
 function next(){
  let i=cur+1;
- if(prefs.shuffle&&songs.length>1)do i=Math.floor(Math.random()*songs.length);while(i===cur);
+ if(shuffle&&songs.length>1)do i=Math.floor(Math.random()*songs.length);while(i===cur);
  play(i);
 }
-function toggles(){for(const k of ['shuffle','repeat'])$(k).setAttribute('aria-pressed',!!prefs[k])}
-for(const k of ['shuffle','repeat'])$(k).onclick=()=>{prefs[k]=!prefs[k];keep();toggles()};
-toggles();
-$('find').oninput=draw;
-if('mediaSession'in navigator){const m=navigator.mediaSession;m.setActionHandler('nexttrack',next);m.setActionHandler('previoustrack',()=>play(cur-1))}
-navigator.storage?.persist?.().catch(()=>{});
+async function save(s){
+ const data=await s.file.arrayBuffer();
+ await new Promise((ok,no)=>{
+  const tx=db.transaction('s','readwrite');
+  const r=tx.objectStore('s').add({name:s.name,type:s.file.type,data});
+  tx.oncomplete=()=>{s.id=r.result;ok()};tx.onerror=tx.onabort=no;
+ });
+}
+const ready=new Promise(done=>{
+ try{
+  const r=indexedDB.open('glass-player',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'id',autoIncrement:true});
+  r.onerror=()=>done();
+  r.onsuccess=()=>{db=r.result;
+   try{const q=db.transaction('s').objectStore('s').getAll();
+    q.onsuccess=()=>{songs.push(...q.result.map(s=>({id:s.id,name:s.name,file:s.file||new Blob([s.data],{type:s.type})})));draw();done()};
+    q.onerror=()=>done();
+   }catch{done()}
+  };
+ }catch{done()}
+});
+$('pick').onchange=async e=>{
+ const added=[...e.target.files].map(f=>({name:f.name.replace(/\.[^.]+$/,''),file:f}));
+ e.target.value='';
+ songs.push(...added);draw();say('Songs added.');
+ await ready;
+ try{if(!db)throw 0;for(const s of added)await save(s);say('Songs saved.')}catch{say(NOSAVE)}
+};
 $('play').onclick=()=>a.getAttribute('src')?(a.paused?a.play():a.pause()):play(0);
 $('prev').onclick=()=>play(cur-1);$('next').onclick=next;
+$('shuffle').onclick=e=>{shuffle=!shuffle;e.target.setAttribute('aria-pressed',shuffle)};
+$('repeat').onclick=e=>{repeat=!repeat;e.target.setAttribute('aria-pressed',repeat)};
+$('find').oninput=draw;
 a.onplay=()=>$('play').textContent='Pause';a.onpause=()=>$('play').textContent='Play';
-a.onended=()=>prefs.repeat?play(cur):next();
+a.onended=()=>repeat?play(cur):next();
 a.onerror=()=>say('That file can’t be played.');
-a.ontimeupdate=()=>{$('seek').value=a.duration?a.currentTime/a.duration*100:0;if(a.currentTime){prefs.time=a.currentTime;keep()}};
+a.ontimeupdate=()=>$('seek').value=a.duration?a.currentTime/a.duration*100:0;
 $('seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value/100*a.duration};
-$('pick').onchange=e=>{
- if(!db)return say('Songs can’t be saved in this browser.');
- const tx=db.transaction('s','readwrite');
- for(const f of e.target.files)tx.objectStore('s').add({name:f.name.replace(/\.[^.]+$/,''),file:f});
- tx.oncomplete=()=>{say('Songs added.');load()};
- tx.onerror=tx.onabort=()=>say('Couldn’t save. Free up some space and try again.');
-};
-try{
- const r=indexedDB.open('glass-player',1);
- r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'id',autoIncrement:true});
- r.onsuccess=()=>{db=r.result;load()};
- r.onerror=()=>say('Songs can’t be saved in this browser.');
-}catch{say('Songs can’t be saved in this browser.')}
+if('mediaSession'in navigator){const m=navigator.mediaSession;m.setActionHandler('nexttrack',next);m.setActionHandler('previoustrack',()=>play(cur-1))}
+navigator.storage?.persist?.().catch(()=>{});
+draw();
 </script>
 </body></html>
