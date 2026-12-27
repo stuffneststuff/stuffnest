@@ -27,7 +27,7 @@ const last = Keychain.contains("glassLast") ? files.indexOf(Keychain.get("glassL
 if (!config.runsInApp) {
   if (!config.runsInWidget) { Safari.open(URLScheme.forRunningScript()); Script.complete(); return; }
   const w = new ListWidget(), g = new LinearGradient();
-  g.colors = ["#00a6c0", "#5b2bb5", "#ff4f9a"].map(c => new Color(c)); g.locations = [0, 0.5, 1];
+  g.colors = ["#06222b", "#160a33", "#2b0a22"].map(c => new Color(c)); g.locations = [0, 0.5, 1];
   w.backgroundGradient = g;
   const base = URLScheme.forRunningScript();
   const line = (s, size) => { const t = w.addText(s); t.font = Font.boldSystemFont(size); t.textColor = Color.white(); t.lineLimit = 1; w.addSpacer(5); return t; };
@@ -46,19 +46,23 @@ const wanted = albums.includes(args.queryParameters.album) ? args.queryParameter
 
 const found = safe(fm.listContents(dir).slice(0, 8).join(", ") || "nothing");
 
-const html = `<meta name="viewport" content="width=device-width,initial-scale=1">
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const rows = files.map(f => '<button class="g">' + esc(stem(f.split("/").pop())) + "</button>").join("");
+
+const html = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{margin:0;padding:20px 16px 170px;font:17px -apple-system;color:#fff;min-height:100vh;background:linear-gradient(150deg,#00a6c0,#5b2bb5 50%,#ff4f9a) fixed}
-.g{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(22px) saturate(180%);border-radius:22px}
+body{margin:0;padding:20px 16px 170px;font:17px -apple-system;color:#fff;min-height:100vh;background:linear-gradient(160deg,#06222b,#160a33 55%,#2b0a22)}
+html{background:#07070d}
+.g{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 1px rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(22px) saturate(180%);border-radius:22px}
 button{font:inherit;color:#fff;padding:14px 16px}
 #tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;white-space:nowrap}#tabs .on{background:rgba(255,255,255,.45)}
 #list button{display:block;width:100%;margin-bottom:10px;text-align:left}
 footer{position:fixed;left:12px;right:12px;bottom:24px;padding:14px;text-align:center}
 audio{width:100%;margin:10px 0}
 </style>
-<h1>Glass Player <small>v6 · __COUNT__ songs</small></h1><div id="tabs"></div><div id="list"></div>
+<h1>Glass Player <small>v7 · __COUNT__ songs</small></h1><div id="tabs"></div><div id="list">__LIST__</div>
 <footer class="g"><div id="now">Nothing playing</div><audio id="a" controls></audio>
-<button class="g" onclick="step(-1)">Back</button> <button class="g" onclick="step(1)">Next</button> <button class="g" id="shuf">Shuffle off</button></footer>`.replace("__COUNT__", () => files.length);
+<button class="g" onclick="step(-1)">Back</button> <button class="g" onclick="step(1)">Next</button> <button class="g" id="shuf">Shuffle off</button></footer>`.replace("__COUNT__", () => files.length).replace("__LIST__", () => rows);
 
 const page = `
 const names=__NAMES__,a=document.getElementById("a"),now=document.getElementById("now");
@@ -67,6 +71,7 @@ function pick(i){if(!names.length)return;cur=(i+names.length)%names.length;now.t
  if(window.waiter){const w=window.waiter;window.waiter=null;w(cur)}else window.queued=cur}
 window.start=(i,src)=>{if(i!==cur)return;a.src=src;now.textContent=names[i];a.play().catch(()=>{now.textContent="Tap play to start "+names[i]})};
 a.onended=()=>step(1);
+if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",()=>step(1));navigator.mediaSession.setActionHandler("previoustrack",()=>step(-1))}
 const groups=__GROUPS__,tabs=__TABS__;let view=[];
 let shuffle=false;
 function step(d){if(!view.length)return;if(shuffle&&d>0&&view.length>1){let n;do n=view[Math.floor(Math.random()*view.length)];while(n===cur);return pick(n)}const p=view.indexOf(cur);pick(view[p<0?0:(p+d+view.length)%view.length])}
