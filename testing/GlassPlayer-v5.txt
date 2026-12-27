@@ -1,4 +1,4 @@
-// Glass Player v8 for Scriptable. Needs a File Bookmark named "Music".
+// Glass Player v9 for Scriptable. Needs a File Bookmark named "Music".
 const fm = FileManager.local();
 if (!fm.bookmarkExists("Music")) throw new Error('Add a File Bookmark named "Music" in Scriptable settings.');
 const dir = fm.bookmarkedPath("Music");
@@ -60,30 +60,48 @@ const json = JSON.stringify(songs).replace(/</g, "\\u003c");
 const start = Math.max(0, songs.findIndex(s => s.file === last));
 const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <style>
-html{background:#07070d}
-body{margin:0;padding:20px 16px 230px;font:17px -apple-system;color:#fff;min-height:100vh;background:linear-gradient(160deg,#06222b,#160a33 55%,#2b0a22)}
-.g{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 1px rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(22px) saturate(180%);border-radius:22px}
-button{font:inherit;color:#fff;padding:14px 16px}
-#list button{display:block;width:100%;margin-bottom:10px;text-align:left}
-footer{position:fixed;left:12px;right:12px;bottom:24px;padding:14px;text-align:center}
-audio{width:100%;margin:10px 0}
+html{background:#080814}
+body{margin:0;padding:24px 16px 290px;font:17px -apple-system;color:#fff;min-height:100vh}
+body:before,body:after{content:"";position:fixed;z-index:-1;width:80vw;height:80vw;border-radius:50%;filter:blur(60px);opacity:.65;animation:float 14s ease-in-out infinite alternate}
+body:before{background:#00b8d9;top:-10vw;left:-25vw}
+body:after{background:#ff3d8b;bottom:10vh;right:-30vw;animation-delay:-7s}
+@keyframes float{to{transform:translate(18vw,14vh) scale(1.2)}}
+@media (prefers-reduced-motion:reduce){body:before,body:after{animation:none}}
+h1{font-size:36px;letter-spacing:-1px;margin:0}small{font-size:14px;opacity:.5}p{opacity:.65;margin:6px 0 18px}
+.g{background:linear-gradient(140deg,rgba(255,255,255,.18),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.1),0 12px 32px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);border-radius:24px}
+button{font:inherit;color:#fff;padding:14px 18px;transition:transform .15s}button:active{transform:scale(.95)}
+#list button{display:block;width:100%;margin-bottom:10px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#list button.on{background:rgba(255,255,255,.3);font-weight:600}
+footer{position:fixed;left:12px;right:12px;bottom:22px;padding:18px;text-align:center;border-radius:36px}
+#now{font-weight:700;font-size:19px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+input{width:100%;margin:16px 0;accent-color:#fff}
+.row{display:flex;justify-content:center;align-items:center;gap:22px}
+.row button{border-radius:50%;width:60px;height:60px;padding:0;font-size:20px}
+.row #play{width:76px;height:76px;font-size:28px;background:#fff;color:#160a33}
+#shuf{margin-top:12px;padding:8px 16px;font-size:14px}
 </style>
-<h1>Glass Player <small>v8</small></h1><p id="info"></p><div id="list"></div>
-<footer class="g"><div id="now">Nothing playing</div><audio id="a" controls></audio>
-<button class="g" id="back">Back</button> <button class="g" id="next">Next</button> <button class="g" id="shuf">Shuffle off</button></footer>
+<h1>Glass Player <small>v9</small></h1><p id="info"></p><div id="list"></div>
+<footer class="g"><div id="now">Nothing playing</div><audio id="a"></audio>
+<input id="seek" type="range" min="0" max="100" value="0" aria-label="Position">
+<div class="row"><button class="g" id="back" aria-label="Back">⏮&#xFE0E;</button><button class="g" id="play" aria-label="Play or pause">▶&#xFE0E;</button><button class="g" id="next" aria-label="Next">⏭&#xFE0E;</button></div>
+<button class="g" id="shuf">Shuffle off</button></footer>
 <script>
 var songs=__SONGS__,cur=-1,shuffle=false;
 var el=function(id){return document.getElementById(id)},a=el("a");
-function pick(i){if(!songs.length)return;cur=(i+songs.length)%songs.length;a.src=songs[cur].src;el("now").textContent=songs[cur].name;a.play().catch(function(){})}
+function pick(i){if(!songs.length)return;cur=(i+songs.length)%songs.length;a.src=songs[cur].src;el("now").textContent=songs[cur].name;Array.from(el("list").children||[]).forEach(function(b,n){b.className=n===cur?"g on":"g"});a.play().catch(function(){})}
 function next(){var i=cur+1;if(shuffle&&songs.length>1){do i=Math.floor(Math.random()*songs.length);while(i===cur)}pick(i)}
 songs.forEach(function(s,i){var b=document.createElement("button");b.className="g";b.textContent=s.name;b.onclick=function(){pick(i)};el("list").appendChild(b)});
 el("info").textContent=songs.length+" songs"+(__SKIPPED__?", __SKIPPED__ not loaded":"");
 el("next").onclick=next;el("back").onclick=function(){pick(cur-1)};a.onended=next;
 el("shuf").onclick=function(){shuffle=!shuffle;el("shuf").textContent=shuffle?"Shuffle on":"Shuffle off"};
 if("mediaSession" in navigator){navigator.mediaSession.setActionHandler("nexttrack",next);navigator.mediaSession.setActionHandler("previoustrack",function(){pick(cur-1)})}
+el("play").onclick=function(){if(cur<0)pick(__START__);else if(a.paused)a.play();else a.pause()};
+a.onplay=function(){el("play").textContent="⏸\\uFE0E"};a.onpause=function(){el("play").textContent="▶\\uFE0E"};
+a.ontimeupdate=function(){el("seek").value=a.duration?a.currentTime/a.duration*100:0};
+el("seek").oninput=function(){if(a.duration)a.currentTime=el("seek").value/100*a.duration};
 if(__PLAY__)pick(__START__);
 </script>`.replace(/__SKIPPED__/g, skipped).replace("__PLAY__", args.queryParameters.play === "1")
-  .replace("__START__", start).replace("__SONGS__", () => json);
+  .replace(/__START__/g, start).replace("__SONGS__", () => json);
 
 const wv = new WebView();
 await wv.loadHTML(html);
