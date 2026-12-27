@@ -1,0 +1,101 @@
+// Glass Player for Scriptable. Needs a File Bookmark named "Music".
+const fm = FileManager.local();
+if (!fm.bookmarkExists("Music")) {
+  if (!config.runsInApp) {
+    const w = new ListWidget(); w.addText("Add the Music bookmark in Scriptable"); Script.setWidget(w); return;
+  }
+  const a = new Alert();
+  a.message = 'In Scriptable settings, add a File Bookmark named "Music" for your music folder.';
+  a.addAction("OK");
+  await a.present();
+  return;
+}
+const dir = fm.bookmarkedPath("Music");
+const types = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav" };
+const stem = f => f.slice(0, f.lastIndexOf("."));
+const ext = f => f.split(".").pop().toLowerCase();
+const songsIn = sub => fm.listContents(sub ? fm.joinPath(dir, sub) : dir)
+  .filter(f => types[ext(f)]).sort((a, b) => a.localeCompare(b)).map(f => sub ? sub + "/" + f : f);
+const albums = fm.listContents(dir).filter(f => !f.startsWith(".") && fm.isDirectory(fm.joinPath(dir, f))).sort();
+const files = [songsIn(""), ...albums.map(songsIn)].flat();
+const safe = v => JSON.stringify(v).replace(/</g, "\\u003c");
+const names = safe(files.map(f => stem(f.split("/").pop())));
+const groups = safe(files.map(f => f.includes("/") ? f.split("/")[0] : ""));
+const tabs = safe(albums);
+const last = Keychain.contains("glassLast") ? files.indexOf(Keychain.get("glassLast")) : -1;
+
+if (!config.runsInApp) {
+  if (!config.runsInWidget) { Safari.open(URLScheme.forRunningScript()); Script.complete(); return; }
+  const w = new ListWidget(), g = new LinearGradient();
+  g.colors = ["#00a6c0", "#5b2bb5", "#ff4f9a"].map(c => new Color(c)); g.locations = [0, 0.5, 1];
+  w.backgroundGradient = g;
+  const base = URLScheme.forRunningScript();
+  const line = (s, size) => { const t = w.addText(s); t.font = Font.boldSystemFont(size); t.textColor = Color.white(); t.lineLimit = 1; w.addSpacer(5); return t; };
+  line("♫ Glass Player", 16);
+  line(last >= 0 ? stem(files[last].split("/").pop()) : files.length + " songs", 13);
+  const max = config.widgetFamily === "large" ? 8 : config.widgetFamily === "medium" ? 3 : 0;
+  for (const al of albums.slice(0, max))
+    line("▸ " + al, 14).url = base + (base.includes("?") ? "&" : "?") + "album=" + encodeURIComponent(al);
+  w.url = base;
+  Script.setWidget(w);
+  return;
+}
+const wanted = albums.includes(args.queryParameters.album) ? args.queryParameters.album : null;
+
+const found = safe(fm.listContents(dir).slice(0, 8).join(", ") || "nothing");
+
+const html = `<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;padding:20px 16px 170px;font:17px -apple-system;color:#fff;min-height:100vh;background:linear-gradient(150deg,#00a6c0,#5b2bb5 50%,#ff4f9a) fixed}
+.g{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(22px) saturate(180%);border-radius:22px}
+button{font:inherit;color:#fff;padding:14px 16px}
+#tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;white-space:nowrap}#tabs .on{background:rgba(255,255,255,.45)}
+#list button{display:block;width:100%;margin-bottom:10px;text-align:left}
+footer{position:fixed;left:12px;right:12px;bottom:24px;padding:14px;text-align:center}
+audio{width:100%;margin:10px 0}
+</style>
+<h1>Glass Player <small>v5 · __COUNT__ songs</small></h1><div id="tabs"></div><div id="list"></div>
+<footer class="g"><div id="now">Nothing playing</div><audio id="a" controls></audio>
+<button class="g" onclick="step(-1)">Back</button> <button class="g" onclick="step(1)">Next</button> <button class="g" id="shuf">Shuffle off</button></footer>`.replace("__COUNT__", () => files.length);
+
+const page = `
+const names=__NAMES__,a=document.getElementById("a"),now=document.getElementById("now");
+let cur=-1;
+function pick(i){if(!names.length)return;cur=(i+names.length)%names.length;now.textContent="Loading "+names[cur];
+ if(window.waiter){const w=window.waiter;window.waiter=null;w(cur)}else window.queued=cur}
+window.start=(i,src)=>{if(i!==cur)return;a.src=src;now.textContent=names[i];a.play().catch(()=>{})};
+a.onended=()=>step(1);
+const groups=__GROUPS__,tabs=__TABS__;let view=[];
+let shuffle=false;
+function step(d){if(!view.length)return;if(shuffle&&d>0&&view.length>1){let n;do n=view[Math.floor(Math.random()*view.length)];while(n===cur);return pick(n)}const p=view.indexOf(cur);pick(view[p<0?0:(p+d+view.length)%view.length])}
+function show(album){
+ view=names.map((n,i)=>i).filter(i=>album===null||groups[i]===album);
+ const list=document.getElementById("list");list.textContent=view.length?"":"No songs here yet.";
+ view.forEach(i=>{const b=document.createElement("button");b.className="g";b.textContent=names[i];b.onclick=()=>pick(i);list.append(b)});
+ for(const t of document.getElementById("tabs").children)t.classList.toggle("on",t.album===album);
+}
+[null,...tabs].forEach(x=>{const t=document.createElement("button");t.className="g";t.album=x;t.textContent=x===null?"All songs":x;t.onclick=()=>show(x);document.getElementById("tabs").append(t)});
+document.getElementById("shuf").onclick=e=>{shuffle=!shuffle;e.target.textContent=shuffle?"Shuffle on":"Shuffle off"};
+const wanted=__WANTED__;
+const empty=!names.length;
+show(wanted!==null?wanted:__LAST__>=0&&groups[__LAST__]?groups[__LAST__]:null);
+if(empty)document.getElementById("list").textContent="No MP3, M4A, AAC or WAV files found. The folder contains: "+__FOUND__;
+if(wanted===null&&__LAST__>=0)pick(__LAST__);
+`;
+const code = page.replace(/__(NAMES|GROUPS|TABS|FOUND|WANTED|LAST)__/g, (m, k) =>
+  ({ NAMES: names, GROUPS: groups, TABS: tabs, FOUND: found, WANTED: safe(wanted), LAST: last })[k]);
+
+const wv = new WebView();
+await wv.loadHTML(html);
+await wv.evaluateJavaScript(code + "\nnull");
+const closed = wv.present(true).then(() => -1);
+const next = "if(window.queued!=null){const i=window.queued;window.queued=null;completion(i)}else window.waiter=completion";
+while (true) {
+  const i = await Promise.race([wv.evaluateJavaScript(next, true), closed]);
+  if (i < 0) break;
+  Keychain.set("glassLast", files[i]);
+  const path = fm.joinPath(dir, files[i]);
+  const src = "data:" + types[ext(files[i])] + ";base64," + Data.fromFile(path).toBase64String();
+  await wv.evaluateJavaScript("window.start(" + i + "," + JSON.stringify(src) + ");null");
+}
+Script.complete();
