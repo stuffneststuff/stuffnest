@@ -33,10 +33,12 @@ if (!config.runsInApp) {
   const line = (s, size) => { const t = w.addText(s); t.font = Font.boldSystemFont(size); t.textColor = Color.white(); t.lineLimit = 1; w.addSpacer(5); return t; };
   line("♫ Glass Player", 16);
   line(last >= 0 ? stem(files[last].split("/").pop()) : files.length + " songs", 13);
+  const play = base + (base.includes("?") ? "&" : "?") + "play=1";
+  line("▶ Play", 18).url = play;
   const max = config.widgetFamily === "large" ? 8 : config.widgetFamily === "medium" ? 3 : 0;
   for (const al of albums.slice(0, max))
-    line("▸ " + al, 14).url = base + (base.includes("?") ? "&" : "?") + "album=" + encodeURIComponent(al);
-  w.url = base;
+    line("▸ " + al, 14).url = play + "&album=" + encodeURIComponent(al);
+  w.url = play;
   Script.setWidget(w);
   return;
 }
@@ -54,7 +56,7 @@ button{font:inherit;color:#fff;padding:14px 16px}
 footer{position:fixed;left:12px;right:12px;bottom:24px;padding:14px;text-align:center}
 audio{width:100%;margin:10px 0}
 </style>
-<h1>Glass Player <small>v5 · __COUNT__ songs</small></h1><div id="tabs"></div><div id="list"></div>
+<h1>Glass Player <small>v6 · __COUNT__ songs</small></h1><div id="tabs"></div><div id="list"></div>
 <footer class="g"><div id="now">Nothing playing</div><audio id="a" controls></audio>
 <button class="g" onclick="step(-1)">Back</button> <button class="g" onclick="step(1)">Next</button> <button class="g" id="shuf">Shuffle off</button></footer>`.replace("__COUNT__", () => files.length);
 
@@ -63,7 +65,7 @@ const names=__NAMES__,a=document.getElementById("a"),now=document.getElementById
 let cur=-1;
 function pick(i){if(!names.length)return;cur=(i+names.length)%names.length;now.textContent="Loading "+names[cur];
  if(window.waiter){const w=window.waiter;window.waiter=null;w(cur)}else window.queued=cur}
-window.start=(i,src)=>{if(i!==cur)return;a.src=src;now.textContent=names[i];a.play().catch(()=>{})};
+window.start=(i,src)=>{if(i!==cur)return;a.src=src;now.textContent=names[i];a.play().catch(()=>{now.textContent="Tap play to start "+names[i]})};
 a.onended=()=>step(1);
 const groups=__GROUPS__,tabs=__TABS__;let view=[];
 let shuffle=false;
@@ -80,22 +82,26 @@ const wanted=__WANTED__;
 const empty=!names.length;
 show(wanted!==null?wanted:__LAST__>=0&&groups[__LAST__]?groups[__LAST__]:null);
 if(empty)document.getElementById("list").textContent="No MP3, M4A, AAC or WAV files found. The folder contains: "+__FOUND__;
-if(wanted===null&&__LAST__>=0)pick(__LAST__);
+if(__PLAY__){if(view.indexOf(__LAST__)>=0)pick(__LAST__);else step(1)}else if(wanted===null&&__LAST__>=0)pick(__LAST__);
 `;
-const code = page.replace(/__(NAMES|GROUPS|TABS|FOUND|WANTED|LAST)__/g, (m, k) =>
-  ({ NAMES: names, GROUPS: groups, TABS: tabs, FOUND: found, WANTED: safe(wanted), LAST: last })[k]);
+const code = page.replace(/__(NAMES|GROUPS|TABS|FOUND|WANTED|LAST|PLAY)__/g, (m, k) =>
+  ({ NAMES: names, GROUPS: groups, TABS: tabs, FOUND: found, WANTED: safe(wanted), LAST: last, PLAY: args.queryParameters.play === "1" })[k]);
 
 const wv = new WebView();
 await wv.loadHTML(html);
 await wv.evaluateJavaScript(code + "\nnull");
 const closed = wv.present(true).then(() => -1);
-const next = "if(window.queued!=null){const i=window.queued;window.queued=null;completion(i)}else window.waiter=completion";
+const next = "if(window.queued!=null){const i=window.queued;window.queued=null;completion(i)}else window.waiter=completion;\nnull";
 while (true) {
   const i = await Promise.race([wv.evaluateJavaScript(next, true), closed]);
   if (i < 0) break;
   Keychain.set("glassLast", files[i]);
-  const path = fm.joinPath(dir, files[i]);
-  const src = "data:" + types[ext(files[i])] + ";base64," + Data.fromFile(path).toBase64String();
-  await wv.evaluateJavaScript("window.start(" + i + "," + JSON.stringify(src) + ");null");
+  try {
+    const path = fm.joinPath(dir, files[i]);
+    const src = "data:" + types[ext(files[i])] + ";base64," + Data.fromFile(path).toBase64String();
+    await wv.evaluateJavaScript("window.start(" + i + "," + JSON.stringify(src) + ");null");
+  } catch (err) {
+    await wv.evaluateJavaScript("document.getElementById('now').textContent='Could not load. Is the song downloaded?';null");
+  }
 }
 Script.complete();
