@@ -1,0 +1,35 @@
+// Glass Remote for Scriptable. Runs your shortcuts "Back", "Play Pause" and "Next".
+// Change PLAYER to the exact name of your player script.
+const PLAYER = "Glass Player";
+const buttons = [["♫ Start Song", null], ["⏮ Back", "Back"], ["⏯ Play / Pause", "Play Pause"], ["⏭ Next", "Next"]];
+const link = name => name === null ? "scriptable:///run/" + encodeURIComponent(PLAYER) + "?play=1" : "shortcuts://run-shortcut?name=" + encodeURIComponent(name);
+
+if (config.runsInWidget) {
+  const w = new ListWidget(), g = new LinearGradient();
+  g.colors = [new Color("#0a4a5c"), new Color("#4a1042")];
+  g.locations = [0, 1];
+  w.backgroundGradient = g;
+  for (const [label, name] of buttons) {
+    const row = w.addStack();
+    row.backgroundColor = new Color("#ffffff", 0.12);
+    row.cornerRadius = 18;
+    row.borderWidth = 1;
+    row.borderColor = new Color("#ffffff", 0.3);
+    row.setPadding(5, 14, 5, 14);
+    row.url = link(name);
+    const t = row.addText(label);
+    t.textColor = Color.white();
+    t.font = Font.boldSystemFont(16);
+    row.addSpacer();
+    w.addSpacer(4);
+  }
+  Script.setWidget(w);
+} else {
+  const menu = new Alert();
+  menu.title = "Glass Remote";
+  buttons.forEach(b => menu.addAction(b[0]));
+  menu.addCancelAction("Close");
+  const i = await menu.presentSheet();
+  if (i >= 0) Safari.open(link(buttons[i][1]));
+}
+Script.complete();
